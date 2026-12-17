@@ -1,0 +1,25 @@
+{
+  "name": "fabric-cosmos-mirror",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "public-workspace-identity": "node --experimental-strip-types public-workspace-identity.ts",
+    "private-nsp-transition-workspace-identity": "node private-nsp-transition-workspace-identity.ts",
+    "secured-no-association-workspace-identity": "node secured-no-association-workspace-identity.ts",
+    "private-nsp-enforced-workspace-identity": "node private-nsp-enforced-workspace-identity.ts",
+    "secured-nsp-transition-workspace-identity": "node secured-nsp-transition-workspace-identity.ts",
+    "secured-nsp-enforced-workspace-identity": "node secured-nsp-enforced-workspace-identity.ts",
+    "selected-networks-workspace-identity": "node selected-networks-workspace-identity.ts",
+    "selected-nsp-transition-workspace-identity": "node selected-nsp-transition-workspace-identity.ts",
+    "selected-nsp-enforced-workspace-identity": "node selected-nsp-enforced-workspace-identity.ts",
+    "nsp-transition-workspace-identity": "node --experimental-strip-types nsp-transition-workspace-identity.ts",
+    "nsp-enforced-workspace-identity": "node --experimental-strip-types nsp-enforced-workspace-identity.ts",
+    "private-endpoint-firewall-workspace-identity": "node --experimental-strip-types private-endpoint-firewall-workspace-identity.ts",
+    "private-endpoint-gateway-oauth2": "node --experimental-strip-types private-endpoint-gateway-oauth2.ts",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

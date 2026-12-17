@@ -1,0 +1,13 @@
+{
+  "subscriptionId": "<cosmos-subscription-id>",
+  "resourceGroup": "<cosmos-resource-group>",
+  "accountName": "<cosmos-account-name>",
+  "database": "<existing-database>",
+  "containers": [],
+  "workspaceId": "<fabric-workspace-id>",
+  "workspaceIdentityId": "",
+  "mirrorName": "CosmosMirror",
+  "connectionName": "CosmosMirror-connection",
+  "folderId": "",
+  "fabricApiBase": "https://api.fabric.microsoft.com/v1"
+}

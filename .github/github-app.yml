@@ -1,0 +1,51 @@
+instructions: |
+  This repository contains Go, Python, C#, PowerShell, TypeScript, and Azure CLI
+  samples for Cosmos DB mirroring into Microsoft Fabric.
+  Read the root README and relevant language README before making changes.
+  Keep each networking/authentication scenario independently runnable, with its
+  unique workflow in one scenario file and common functions in shared helpers.
+  Do not add a shared scenario-switch launcher or silently change credentials.
+  Production Fabric REST URLs must be the defaults and published examples.
+  Keep environment-specific endpoints and resource details in ignored *.local.json files.
+  Keep test-run evidence, engineering notes, and unpublished Portal documentation
+  in ignored .local-notes/. Public Markdown explains configuration support,
+  prerequisites, limitations, and the relevant source files; do not duplicate
+  implementation code or publish internal test histories there.
+  Use the sample-local python\.venv environment and python\requirements.txt.
+  Run Python offline tests with unittest from the repository root; use -X utf8 on Windows.
+  Use the Go version from go\go.mod and run go -C go test ./...
+  Build each C# scenario project under csharp separately.
+  Type-check TypeScript with npm --prefix typescript run check.
+  Keep Azure ARM and Fabric long-running-operation handling distinct.
+  Prefer offline checks. Do not sign in, create mirrors or connections, change
+  Azure permissions or networking, or run live integration tests without the
+  user's explicit approval of the target environment.
+  Never commit credentials, access tokens, or local resource configuration.
+
+scripts:
+  - name: Create Python environment
+    command: python -X utf8 -m venv python\.venv
+  - name: Install Python dependencies
+    command: python\.venv\Scripts\python.exe -X utf8 -m pip install -r python\requirements.txt
+  - name: Test Python offline
+    command: python\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
+  - name: Python Workspace Identity help
+    command: python\.venv\Scripts\python.exe -X utf8 python\public_workspace_identity.py --help
+  - name: Python private endpoint OAuth2 help
+    command: python\.venv\Scripts\python.exe -X utf8 python\private_endpoint_gateway_oauth2.py --help
+  - name: Test Go scenarios
+    command: go -C go test ./...
+  - name: Build C# Workspace Identity
+    command: dotnet build csharp\public-workspace-identity\PublicWorkspaceIdentity.csproj
+  - name: Build C# private endpoint OAuth2
+    command: dotnet build csharp\private-endpoint-gateway-oauth2\PrivateEndpointGatewayOAuth2.csproj
+  - name: Install TypeScript dependencies
+    command: npm --prefix typescript ci
+  - name: Check TypeScript
+    command: npm --prefix typescript run check
+
+auto_open_in_browser: false
+
+automation:
+  auto_issue_session: false
+  remote_control: false

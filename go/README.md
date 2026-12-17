@@ -1,252 +1,95 @@
-# Cosmos Mirror for GO
+# Go
 
-A Go CLI tool that automates the creation of [Microsoft Fabric Mirrored Databases](https://learn.microsoft.com/fabric/database/mirrored-database/overview) backed by Azure Cosmos DB. It uses the Fabric REST API to create the mirror artifact and start replication, and optionally configures the Cosmos DB account's networking (RBAC, IP firewall, Network ACL bypass) via the Azure Resource Manager SDK.
+Go 1.26+ and Azure CLI are required. Read the [shared setup and limitations](../README.md):
+normal runs can permanently enable continuous backup and add RBAC assignments.
 
-## Features
+Copy and edit [mirror.example.json](../mirror.example.json) as `mirror.local.json`
+at the repository root. Source: [public_workspace_identity.go](internal/mirroring/public_workspace_identity.go). Sign in to the correct tenant
+with Azure CLI, then from `go` run
+`go run ./cmd/public-workspace-identity --config ../mirror.local.json --check-only`. Remove `--check-only`
+only when ready to create resources.
 
-- **Create mirrored databases** — provisions a Fabric Mirrored Database artifact pointing at a Cosmos DB database and starts replication.
-- **Auto-discover containers** — optionally mirrors all containers and automatically picks up new ones added later.
-- **Selective container mirroring** — mirror only specific containers by name.
-- **Workspace folder placement** — place the mirror artifact in a specific Fabric workspace folder.
-- **VNet / private-endpoint configuration** (`--configure-vnet`) — automates the full networking setup required for mirroring a Cosmos DB account that has public access disabled:
-  - **RBAC** — creates a custom `FabricMirroringRole` (with `readMetadata` and `readAnalytics` data actions) and assigns it plus the built-in Data Contributor role.
-  - **IP Firewall** — retrieves Azure service tags via the ARM API, extracts the regional DataFactory IPv4 prefixes and the **global** PowerQueryOnline IPv4 prefixes (PowerQuery does not run in every region, so the full global list is required), and temporarily merges them into the account's IP firewall rules for the duration of mirroring setup.
-  - **Network ACL** — enables the `EnableFabricNetworkAclBypass` capability and registers the Fabric workspace resource ID.
-  - **Restore** — after mirroring starts, reverts the account's IP rules and public-network-access setting back to their original state.
-- **Flexible authentication** — DefaultAzureCredential (default), interactive browser sign-in, or managed identity.
+Use `containers: []` for the whole database or an array of existing names.
+`AzureCLICredential` obtains user tokens; `net/http` sends ARM and Fabric requests.
+OAuth2 source connections and private gateway connection creation are not supported
+by the public sample. It does not change networking.
 
-## Prerequisites
+The previous workspace-name, connection-name lookup, managed-identity authentication,
+and temporary-firewall flags have been replaced by the shared JSON configuration.
 
-1. **Go 1.24+** — [Download](https://go.dev/dl/)
-2. **Azure CLI** — [Install](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli). Run `az login` before using the tool (required for DefaultAzureCredential and for `--configure-vnet`).
-3. **Fabric workspace role** — the signed-in identity needs **Contributor**, **Member**, or **Admin** role on the target Fabric workspace to create mirrored database items.
-4. **A Cosmos DB connection in the Fabric portal** — the Fabric REST API does not currently support creating OAuth2 connections programmatically. Create one manually via **Settings → Manage connections and gateways** in the Fabric portal and pass its display name via `--connection`. Creating a connection requires the user to have a **Fabric (Free or Pro) license** and permission to use cloud connections in the tenant (enabled by default; tenant admins can restrict this under **Tenant settings → Create cloud connections**).
-5. **For `--configure-vnet`**: the signed-in identity needs **Contributor** and **User Access Administrator** (or equivalent) on the resource group containing the Cosmos DB account.
+For the **separate private-endpoint/gateway/OAuth2 workflow**, run
+`go run ./cmd/private-endpoint-gateway-oauth2 --config ../private-network.local.json --step gateway --check-only`.
+Its source is [private_endpoint_gateway_oauth2.go](internal/mirroring/private_endpoint_gateway_oauth2.go). See the
+[two-step instructions](../docs/private-network.md).
 
-## Quick Start
+Each command has its own entry point under `cmd`; there is no scenario-switch
+launcher. Common configuration, transport, mirror definitions, and monitoring
+live in [shared.go](internal/mirroring/shared.go). From `go`, run `go test ./...`
+to test shared behavior and compile all commands.
 
-```bash
-# Clone and build
-cd go/
-go mod tidy
-go build .
+## Additional Workspace Identity scenarios
+
+Copy [nsp.example.json](../nsp.example.json) or
+[private-firewall.example.json](../private-firewall.example.json) to an ignored
+local config at the repository root. Read the
+[networking behavior and recovery guide](../docs/workspace-identity-networking.md).
+From `go`:
+
+| Scenario | Preflight command |
+| --- | --- |
+| [NSP Transition](cmd/nsp-transition-workspace-identity/main.go) | `go run ./cmd/nsp-transition-workspace-identity --config ../nsp.local.json --check-only` |
+| [NSP Enforced](cmd/nsp-enforced-workspace-identity/main.go) | `go run ./cmd/nsp-enforced-workspace-identity --config ../nsp.local.json --check-only` |
+| [Private Endpoint / temporary firewall](cmd/private-endpoint-firewall-workspace-identity/main.go) | `go run ./cmd/private-endpoint-firewall-workspace-identity --config ../private-firewall.local.json --check-only` |
+
+Remove `--check-only` to run. Use unique mirror names and recovery files per run;
+the recovery path is relative to the process working directory.
+[workspace_identity.go](internal/mirroring/workspace_identity.go) shares identity
+setup, and [network.go](internal/mirroring/network.go) handles network lifecycle.
+Successful NSP associations persist; temporary firewall rules are restored.
+
+## Prepared Selected networks
+
+Use [selected-networks.example.json](../selected-networks.example.json) and the
+[network prerequisites](../docs/workspace-identity-networking.md#prepared-selected-networks).
+From `go`:
+
+```shell
+go run ./cmd/selected-networks --config ../selected-networks.local.json --check-only
+go run ./cmd/selected-nsp-transition --config ../selected-networks.local.json --check-only
+go run ./cmd/selected-nsp-enforced --config ../selected-networks.local.json --check-only
 ```
 
-### Basic usage (DefaultAzureCredential)
+These commands preserve account firewall rules and trusted access. Remove
+`--check-only` when ready, using distinct mirror names and recovery files.
+Check the root catalog for each validation result.
 
-Required parameters only. Uses DefaultAzureCredential. Mirrors all containers in database.
+## Prepared Private Endpoint + NSP Transition
 
-```bash
-go run . \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<FabricMirrorArtifactName>"
-```
+Use [private-nsp.example.json](../private-nsp.example.json) and the
+[prepared-network prerequisites](../docs/workspace-identity-networking.md#prepared-private-endpoint-with-nsp-transition).
+From `go`:
+`go run ./cmd/private-nsp-transition --config ../private-nsp.local.json --check-only`.
+Remove `--check-only` to run. The sample preserves Disabled and trusted-workspace
+settings; the Transition association remains on success.
 
-> **Note:** DefaultAzureCredential is used by default — it picks up your
-> `az login` / VS Code / environment variable credentials automatically.
-> Add `--interactive` to force a browser sign-in instead.
+## Prepared SecuredByPerimeter without an association
 
-## Examples
+Use [secured-no-association.example.json](../secured-no-association.example.json)
+and the [prerequisites](../docs/workspace-identity-networking.md#prepared-securedbyperimeter-without-an-association).
+From `go`:
+`go run ./cmd/secured-no-association --config ../secured-no-association.local.json --check-only`.
+Remove `--check-only` to run. Account networking is preserved; no association is created.
 
-### Example 1: Interactive auth — basic usage
+## NSP with Fabric service-tag rules
 
-Forces a browser sign-in window. Use when DefaultAzureCredential isn't
-picking up the right account or you haven't run `az login`.
+Use [fabric-nsp.example.json](../fabric-nsp.example.json) and review the
+[policy scope and recovery](../docs/workspace-identity-networking.md#nsp-with-scoped-fabric-service-tags).
+From `go`, run the matching command with `--check-only` first:
 
-```bash
-go run . \
-  --interactive \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<FabricMirrorArtifactName>"
-```
+| Prepared account / NSP mode | Command |
+| --- | --- |
+| Disabled / Enforced | `go run ./cmd/private-nsp-enforced --config ../fabric-nsp.local.json --check-only` |
+| SecuredByPerimeter / Transition | `go run ./cmd/secured-nsp-transition --config ../fabric-nsp.local.json --check-only` |
+| SecuredByPerimeter / Enforced | `go run ./cmd/secured-nsp-enforced --config ../fabric-nsp.local.json --check-only` |
 
-### Example 2: With specific containers and folder
-
-Only mirror specific containers. Create Mirror database artifact in specific folder in Workspace (folder must exist)
-
-```bash
-go run . \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --containers "<MyContainer1>, <MyContainer2>" \
-  --mirror-name "<Database Mirror Artifact Name>" \
-  --folder "Mirroring"
-```
-
-### Example 3: Auto-discover new containers
-
-```bash
-go run . \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<Database Mirror Artifact Name>" \
-  --auto-discover
-```
-
-### Example 4: Specific tenant and app registration
-
-```bash
-go run . \
-  --interactive \
-  --tenant "YOUR_TENANT_ID" \
-  --client "YOUR_CLIENT_ID" \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<Database Mirror Artifact Name>"
-```
-
-### Example 5: Managed Identity (unattended)
-
-When running on Azure-hosted compute with a user-assigned managed identity,
-provide the identity's client ID. No browser prompt is needed.
-
-```bash
-go run . \
-  --managed-identity-client-id "YOUR_MANAGED_IDENTITY_CLIENT_ID" \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<Database Mirror Artifact Name>"
-```
-
-### Example 6: Configure Cosmos Mirroring with VNet or Private Link
-
-Configures Cosmos DB account for Mirroring when using Virtual Networking or
-Private Link. Configures RBAC policies on Cosmos account, configures network settings, creates the mirror, starts replication, then restores the original network settings.
-
-Requires `--subscription` and `--resource-group`.
-
-```bash
-go run . \
-  --configure-vnet \
-  --subscription "<SUBSCRIPTION_ID>" \
-  --resource-group "<RESOURCE_GROUP>" \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<Database Mirror Artifact Name>" \
-  --folder "Mirroring" \
-  --auto-discover
-```
-
-### Example 7: VNet setup — explicit principal ID
-
-```bash
-go run . \
-  --configure-vnet \
-  --principal-id "YOUR_PRINCIPAL_OBJECT_ID" \
-  --subscription "<SUBSCRIPTION_ID>" \
-  --resource-group "<RESOURCE_GROUP>" \
-  --workspace "<My Fabric Workspace>" \
-  --connection "<Fabric Connection Name>" \
-  --cosmos-endpoint "https://<cosmos-account-name>.documents.azure.com:443/" \
-  --database "<MyCosmosDatabase>" \
-  --mirror-name "<Database Mirror Artifact Name>" \
-  --folder "Mirroring" \
-  --auto-discover
-```
-
-## Flags Reference
-
-### Required
-
-| Flag | Description |
-|------|-------------|
-| `--workspace` | Fabric workspace name |
-| `--cosmos-endpoint` | Cosmos DB account endpoint |
-| `--database` | Cosmos DB database name |
-| `--connection` | Display name of a pre-existing Fabric connection |
-| `--mirror-name` | Display name for the mirrored database artifact |
-
-### Optional — General
-
-| Flag | Description |
-|------|-------------|
-| `--tenant` | Entra tenant ID (narrows credential selection) |
-| `--client` | App registration client ID (used with `--interactive`) |
-| `--interactive` | Force interactive browser sign-in |
-| `--managed-identity-client-id` | User-assigned managed identity client ID |
-| `--folder` | Workspace folder to place the artifact in |
-| `--containers` | Comma-separated list of containers to mirror |
-| `--auto-discover` | Auto-mirror new containers (default: false) |
-
-### Optional — VNet Configuration (`--configure-vnet`)
-
-| Flag | Description |
-|------|-------------|
-| `--configure-vnet` | Enable Cosmos DB networking setup (RBAC, firewall, ACL) |
-| `--subscription` | Azure subscription ID (required with `--configure-vnet`) |
-| `--resource-group` | Resource group name (required with `--configure-vnet`) |
-| `--principal-id` | User/SP object ID for RBAC (auto-detected if omitted) |
-| `--skip-rbac` | Skip RBAC role/assignment creation |
-| `--skip-firewall` | Skip IP firewall configuration |
-| `--skip-network-acl` | Skip Network ACL bypass configuration |
-| `--no-restore` | Keep temporary network settings after mirror creation |
-
-## Authentication
-
-The tool supports three authentication modes, selected by flag priority:
-
-| Priority | Flag | Credential |
-|----------|------|------------|
-| 1 | `--managed-identity-client-id` | `ManagedIdentityCredential` |
-| 2 | `--interactive` | `InteractiveBrowserCredential` |
-| 3 | *(default — no flag)* | `DefaultAzureCredential` |
-
-**DefaultAzureCredential** tries, in order: environment variables → workload identity → managed identity → Azure CLI → azd → Azure PowerShell → VS Code.
-
-## VNet Configuration Flow
-
-When `--configure-vnet` is specified, the tool performs the following steps
-before and after creating the Fabric mirror:
-
-```
-Phase 0 ── Capture initial account state (IP rules, public access)
-Step  1 ── RBAC: create and assign custom FabricMirroringRole + assign Data Contributor
-Step  2 ── IP Firewall: fetch service tags via ARM API, merge Fabric IPs temporarily
-Step  3 ── Network ACL: enable capability, set Fabric workspace ID
-Step  4 ── Create Fabric Mirror + start mirroring (always runs)
-Step  5 ── Restore original IP rules and network access (unless --no-restore)
-```
-
-Individual steps can be skipped with `--skip-rbac`, `--skip-firewall`, or `--skip-network-acl`. Use `--no-restore` to keep the temporary network settings in place after mirror creation.
-
-## Project Structure
-
-```
-go/
-├── main.go            # CLI entry point, flag parsing, orchestration
-├── auth.go            # Credential building, token acquisition, JWT parsing
-├── helpers.go         # Constants, HTTP helpers, workspace/connection/folder lookup
-├── vnet.go            # VNet orchestration, account state capture/restore
-├── rbac.go            # Cosmos SQL RBAC role creation and assignment
-├── servicetags.go     # Azure service tag download, IP extraction, firewall config
-├── network_acl.go     # Network ACL bypass capability and workspace registration
-├── go_run.txt         # PowerShell run examples (copy-paste ready)
-├── futures/           # Deferred features (connection creation)
-│   └── CONNECTION_CREATION.md
-└── debugging/         # Ad-hoc diagnostic scripts
-```
-
-## Known Limitations
-
-- **OAuth2 connections cannot be created programmatically** — the Fabric REST API does not support the OAuth2 credential type. Connections must be created manually in the Fabric portal before using this utility. See [`futures/CONNECTION_CREATION.md`](futures/CONNECTION_CREATION.md).
-- **ARM account updates are slow** — Cosmos DB networking changes (IP firewall, ACL bypass) can take 5–15 minutes each. The tool waits for completion before proceeding.
-
-## License
-
-This project is provided as a sample. See your organization's policies for usage guidelines.
+Use distinct mirror names and recovery files. Remove `--check-only` to run.

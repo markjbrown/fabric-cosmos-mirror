@@ -14,11 +14,23 @@
     "version": "0.2.0",
     "configurations": [
       {
-        "name": "Python: Debug cosmos-mirror",
+        "name": "Python: All networks / Workspace Identity",
         "type": "python",
         "request": "launch",
         "python": "${workspaceFolder}/.venv/Scripts/python.exe",
-        "program": "${workspaceFolder}/main.py",
+        "program": "${workspaceFolder}/public_workspace_identity.py",
+        "args": ["--config", "${workspaceFolder}/../mirror.local.json", "--check-only"],
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal",
+        "justMyCode": true
+      },
+      {
+        "name": "Python: Private endpoint / gateway / OAuth2",
+        "type": "python",
+        "request": "launch",
+        "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder}/private_endpoint_gateway_oauth2.py",
+        "args": ["--config", "${workspaceFolder}/../private-network.local.json", "--step", "gateway", "--check-only"],
         "cwd": "${workspaceFolder}",
         "console": "integratedTerminal",
         "justMyCode": true

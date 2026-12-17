@@ -8,15 +8,26 @@
     "version": "0.2.0",
     "configurations": [
       {
-        "name": "C#: Debug cosmos-mirror",
+        "name": "C#: All networks / Workspace Identity",
         "type": "coreclr",
         "request": "launch",
-        "preLaunchTask": "build:csharp",
+        "preLaunchTask": "build:csharp:public",
         "env": {
           "DOTNET_ENVIRONMENT": "Development"
         },
-        "program": "${workspaceFolder}/bin/Debug/net9.0/CosmosMirror.dll",
-        "args": [],
+        "program": "${workspaceFolder}/public-workspace-identity/bin/Debug/net10.0/PublicWorkspaceIdentity.dll",
+        "args": ["--config", "${workspaceFolder}/../mirror.local.json", "--check-only"],
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal",
+        "stopAtEntry": false
+      },
+      {
+        "name": "C#: Private endpoint / gateway / OAuth2",
+        "type": "coreclr",
+        "request": "launch",
+        "preLaunchTask": "build:csharp:private",
+        "program": "${workspaceFolder}/private-endpoint-gateway-oauth2/bin/Debug/net10.0/PrivateEndpointGatewayOAuth2.dll",
+        "args": ["--config", "${workspaceFolder}/../private-network.local.json", "--step", "gateway", "--check-only"],
         "cwd": "${workspaceFolder}",
         "console": "integratedTerminal",
         "stopAtEntry": false
@@ -27,12 +38,12 @@
     "version": "2.0.0",
     "tasks": [
       {
-        "label": "build:csharp",
+        "label": "build:csharp:public",
         "type": "shell",
         "command": "dotnet",
         "args": [
           "build",
-          "${workspaceFolder}/CosmosMirror.csproj",
+          "${workspaceFolder}/public-workspace-identity/PublicWorkspaceIdentity.csproj",
           "-c",
           "Debug"
         ],
@@ -41,6 +52,19 @@
           "kind": "build",
           "isDefault": true
         }
+      },
+      {
+        "label": "build:csharp:private",
+        "type": "shell",
+        "command": "dotnet",
+        "args": [
+          "build",
+          "${workspaceFolder}/private-endpoint-gateway-oauth2/PrivateEndpointGatewayOAuth2.csproj",
+          "-c",
+          "Debug"
+        ],
+        "problemMatcher": "$msCompile",
+        "group": "build"
       }
     ]
   },

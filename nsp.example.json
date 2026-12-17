@@ -1,0 +1,18 @@
+{
+  "subscriptionId": "<cosmos-subscription-id>",
+  "resourceGroup": "<cosmos-resource-group>",
+  "accountName": "<cosmos-account-name>",
+  "database": "<existing-database>",
+  "containers": [],
+  "workspaceId": "<fabric-workspace-id>",
+  "workspaceIdentityId": "",
+  "mirrorName": "CosmosNspMirror",
+  "connectionName": "CosmosNspMirror-connection",
+  "folderId": "",
+  "nspResourceGroup": "<existing-network-resource-group>",
+  "nspName": "cosmos-mirroring-perimeter",
+  "nspProfileName": "mirroring",
+  "networkStateFile": "nsp-state.local.json",
+  "mirroringRoleName": "FabricMirroringRole",
+  "fabricApiBase": "https://api.fabric.microsoft.com/v1"
+}

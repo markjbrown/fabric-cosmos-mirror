@@ -1,0 +1,16 @@
+{
+  "subscriptionId": "<cosmos-and-vnet-subscription-id>",
+  "tenantId": "<entra-tenant-id>",
+  "resourceGroup": "<cosmos-resource-group>",
+  "accountName": "<cosmos-account-name>",
+  "database": "<existing-database>",
+  "containers": [],
+  "workspaceId": "<fabric-workspace-id>",
+  "mirrorName": "CosmosPrivateMirror",
+  "vnetResourceGroup": "<vnet-resource-group>",
+  "vnetName": "<existing-vnet>",
+  "subnetName": "<existing-delegated-subnet>",
+  "gatewayName": "CosmosMirror-vnet-gateway",
+  "connectionId": "",
+  "fabricApiBase": "https://api.fabric.microsoft.com/v1"
+}

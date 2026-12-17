@@ -7,3 +7,8 @@
 # OS
 Thumbs.db
 .DS_Store
+*.local.json
+__pycache__/
+
+# Private test records and unpublished documentation drafts
+/.local-notes/
